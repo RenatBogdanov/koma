@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Koma — помодоро-таймер</title>
+<meta name="description" content="Koma — минималистичный помодоро-таймер от renboru publishing.">
+<meta name="theme-color" content="#FAFAFA">
+<meta name="color-scheme" content="light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Koma">
+<link id="app-favicon" rel="icon" href="data:,">
+<link id="app-manifest" rel="manifest" href="data:,">
+
+<!-- Telegram Mini App SDK: defer — не блокирует отрисовку; вне Telegram всё обёрнуто в guard'ы -->
+<script src="https://telegram.org/js/telegram-web-app.js" defer></script>
+
+<!-- Шрифты: только нужные начертания -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,500&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+
+<style>
+/* ==================================================================
+   Koma · renboru publishing — тихий минимализм
+     #FAFAFA холст · #E3F2FD поверхности · #DB5461 фокус
+     #686963 текст · #8AA29E отдых
+   ================================================================== */
+:root{
+  --canvas:#FAFAFA;
+  --surface:#E3F2FD;
+  --primary:#DB5461;
+  --teal:#8AA29E;
+  --ink:#686963;
+  --ink-soft:rgba(104,105,99,.55);
+  --line:rgba(104,105,99,.12);
+  --accent:var(--primary);
+  --ease:cubic-bezier(.22,1,.36,1);
+  --serif:'Newsreader',Georgia,'Times New Roman',serif;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{height:100%}
+body{
+  margin:0;min-height:100%;overflow-x:hidden;
+  background:var(--canvas);color:var(--ink);
+  font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+body.locked{overflow:hidden}
+button{font:inherit;color:inherit}
+
+/* ---------- Каркас ---------- */
+.app{
+  max-width:400px;margin:0 auto;
+  min-height:100vh;
+  min-height:var(--app-height,100dvh);
+  display:flex;flex-direction:column;
+  padding:calc(8px + var(--safe-top)) 20px calc(10px + var(--safe-bottom));
+  animation:fade .5s var(--ease) both;
+}
+@keyframes fade{from{opacity:0}}
+
+/* ---------- Хедер ---------- */
+.header{display:flex;align-items:center;justify-content:space-between;padding:6px 0 14px}
+.logo{
+  margin:0;font-family:var(--serif);font-style:italic;font-weight:500;
+  font-size:26px;line-height:1;letter-spacing:-.01em;user-select:none;
+}
+.logo-dot{color:var(--accent);transition:color .6s var(--ease)}
+
+/* ---------- Кнопки ---------- */
+.press{
+  cursor:pointer;border:0;user-select:none;-webkit-user-select:none;
+  touch-action:manipulation;
+  transition:transform .16s var(--ease),background-color .3s var(--ease),opacity .3s,color .3s;
+}
+.press:active:not(:disabled){transform:scale(.94)}
+
+.icon-btn{
+  width:44px;height:44px;border-radius:50%;
+  background:transparent;
+  display:grid;place-items:center;flex:none;
+}
+.icon-btn svg{width:20px;height:20px}
+.icon-btn:disabled{opacity:.25;cursor:default}
+@media (hover:hover){ .icon-btn:not(:disabled):hover{background:var(--surface)} }
+
+/* ---------- Режимы ---------- */
+.tabs{position:relative;display:flex;padding:3px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line)}
+.tab-ind{
+  position:absolute;top:3px;left:3px;bottom:3px;width:calc((100% - 6px)/3);
+  border-radius:999px;background:var(--surface);
+  transition:transform .45s var(--ease);
+}
+.tab{
+  flex:1;position:relative;z-index:1;border-radius:999px;background:transparent;
+  padding:9px 4px;font-size:13px;font-weight:600;opacity:.5;
+}
+.tab[aria-selected="true"]{opacity:1}
+
+/* ---------- Таймер ---------- */
+.stage{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:18px;padding:16px 0;
+}
+.ring-wrap{
+  position:relative;aspect-ratio:1;
+  width:min(76vw,300px);
+  width:min(76vw,46vh,300px);
+  width:min(76vw,calc(var(--app-height,100dvh)*.46),300px);
+  container-type:inline-size;
+  user-select:none;-webkit-user-select:none;
+}
+.ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.ring-track{fill:none;stroke:var(--surface);stroke-width:1.5}
+.ring-bar{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linecap:round;transition:stroke .6s var(--ease)}
+@keyframes pulse{40%{transform:scale(1.04)}}
+.ring-wrap.done{animation:pulse .5s var(--ease)}
+
+.ring-center{
+  position:absolute;inset:0;pointer-events:none;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+}
+.time{
+  display:flex;align-items:baseline;
+  font-family:var(--serif);font-weight:400;line-height:1;
+  font-size:64px;font-size:23cqw;
+  font-variant-numeric:tabular-nums;
+  transition:opacity .3s;
+}
+body[data-paused="true"] .time{opacity:.45}
+.digit{display:inline-block;width:.56em;text-align:center}
+.colon{display:inline-block;width:.28em;text-align:center;transform:translateY(-.07em)}
+
+.dots{display:flex;gap:7px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--line);transition:background-color .4s,transform .4s var(--ease)}
+.dot.done{background:var(--primary)}
+@keyframes pop{50%{transform:scale(1.8)}}
+.dot.pop{animation:pop .45s var(--ease)}
+
+.task{
+  width:100%;max-width:280px;
+  border:0;outline:0;border-radius:0;appearance:none;background:transparent;
+  text-align:center;font-family:var(--serif);font-style:italic;font-weight:500;font-size:16px;color:var(--ink);
+  padding:8px 10px;border-bottom:1px solid transparent;transition:border-color .3s;
+}
+.task::placeholder{color:var(--ink);opacity:.38}
+.task:hover{border-bottom-color:var(--line)}
+.task:focus{border-bottom-color:var(--accent)}
+
+/* ---------- Управление ---------- */
+.controls{display:flex;align-items:center;justify-content:center;gap:14px;padding:4px 0 14px}
+.btn-main{
+  width:168px;height:56px;border-radius:999px;
+  background:var(--accent);color:#fff;
+  font-size:16px;font-weight:700;letter-spacing:.01em;
+  transition:transform .16s var(--ease),background-color .6s var(--ease);
+}
+.btn-main:focus-visible{outline-offset:3px}
+
+.footer{
+  text-align:center;font-family:var(--serif);font-style:italic;font-size:12px;
+  opacity:.45;user-select:none;padding-bottom:2px;
+}
+
+/* ---------- Настройки: шторка на мобильных, диалог на десктопе ---------- */
+.overlay{
+  position:fixed;inset:0;z-index:50;background:rgba(60,61,57,.28);
+  opacity:0;visibility:hidden;transition:opacity .35s var(--ease),visibility 0s .35s;
+}
+.overlay.open{opacity:1;visibility:visible;transition:opacity .35s var(--ease)}
+
+.sheet{
+  position:fixed;left:50%;bottom:0;z-index:51;
+  width:100%;max-width:400px;
+  max-height:calc(100dvh - 24px);
+  max-height:calc(var(--app-height,100dvh) - 24px);
+  display:flex;flex-direction:column;
+  background:#fff;border-radius:24px 24px 0 0;
+  transform:translate(-50%,105%);visibility:hidden;
+  transition:transform .45s var(--ease),visibility 0s .45s;
+}
+.sheet.open{transform:translate(-50%,0);visibility:visible;transition:transform .45s var(--ease)}
+.sheet.dragging{transition:none}
+.sheet:focus{outline:none}
+
+.sheet-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:18px 12px 4px 22px;position:relative;touch-action:none;
+}
+.sheet-head::before{ /* ручка */
+  content:"";position:absolute;top:7px;left:50%;width:36px;height:4px;margin-left:-18px;
+  border-radius:999px;background:var(--line);
+}
+.sheet-title{margin:0;font-size:15px;font-weight:700;letter-spacing:.01em}
+
+.sheet-body{padding:0 22px calc(18px + var(--safe-bottom));overflow-y:auto;overscroll-behavior:contain}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row-name{font-size:14.5px;font-weight:600}
+.row-hint{display:block;font-size:12px;font-weight:500;color:var(--ink-soft);margin-top:2px}
+
+.stepper{display:flex;align-items:center;flex:none}
+.step{
+  width:36px;height:36px;border-radius:50%;background:var(--surface);
+  display:grid;place-items:center;
+}
+.step svg{width:14px;height:14px}
+.step:disabled{opacity:.35;cursor:default}
+.step-val{min-width:62px;text-align:center;font-family:var(--serif);font-size:18px;font-variant-numeric:tabular-nums}
+.step-val small{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:11px;font-weight:600;opacity:.55;margin-left:2px}
+
+.switch{position:relative;width:46px;height:28px;flex:none}
+.switch input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer;z-index:1}
+.switch-track{position:absolute;inset:0;border-radius:999px;background:var(--line);transition:background-color .3s var(--ease)}
+.switch-track::after{
+  content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 3px rgba(60,61,57,.25);transition:transform .3s var(--ease);
+}
+.switch input:checked + .switch-track{background:var(--primary)}
+.switch input:checked + .switch-track::after{transform:translateX(18px)}
+.switch input:focus-visible + .switch-track{outline:2px solid var(--accent);outline-offset:2px}
+
+@media (min-width:640px) and (min-height:540px){
+  .sheet{
+    top:50%;bottom:auto;max-width:380px;border-radius:24px;
+    transform:translate(-50%,-46%);opacity:0;
+    box-shadow:0 30px 60px -20px rgba(60,61,57,.3);
+    transition:transform .35s var(--ease),opacity .25s,visibility 0s .35s;
+  }
+  .sheet.open{transform:translate(-50%,-50%);opacity:1;transition:transform .35s var(--ease),opacity .25s}
+  .sheet-head{padding-top:14px;touch-action:auto}
+  .sheet-head::before{display:none}
+}
+
+/* ---------- Служебное ---------- */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- Адаптивность ---------- */
+@media (max-width:350px){
+  .app{padding-left:14px;padding-right:14px}
+  .btn-main{width:140px}
+  .controls{gap:8px}
+}
+/* Альбомная ориентация на телефонах: таймер слева, управление справа */
+@media (orientation:landscape) and (max-height:500px){
+  .app{
+    max-width:720px;display:grid;column-gap:32px;
+    grid-template-columns:1fr 1fr;
+    grid-template-rows:auto 1fr auto auto auto 1fr;
+  }
+  .header{grid-column:1/-1}
+  .stage{grid-column:1;grid-row:2/-1;padding:0;gap:10px}
+  .tabs{grid-column:2;grid-row:3}
+  .controls{grid-column:2;grid-row:4;padding:18px 0 10px}
+  .footer{grid-column:2;grid-row:5}
+  .ring-wrap{width:min(40vw,58vh,260px);width:min(40vw,calc(var(--app-height,100dvh)*.58),260px)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <header class="header">
+    <h1 class="logo">Koma<span class="logo-dot" aria-hidden="true">.</span></h1>
+    <button class="icon-btn press" id="btn-settings" aria-label="Настройки" aria-haspopup="dialog" aria-controls="sheet" title="Настройки">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.5"/><circle cx="8" cy="16" r="2.5"/>
+      </svg>
+    </button>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Режим таймера">
+    <span class="tab-ind" id="tab-ind" aria-hidden="true"></span>
+    <button class="tab press" role="tab" aria-selected="true"  data-mode="focus">Фокус</button>
+    <button class="tab press" role="tab" aria-selected="false" data-mode="short">Перерыв</button>
+    <button class="tab press" role="tab" aria-selected="false" data-mode="long">Длинный</button>
+  </nav>
+
+  <main class="stage">
+    <div class="ring-wrap" id="ring-wrap">
+      <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
+        <circle class="ring-track" cx="50" cy="50" r="49"/>
+        <circle class="ring-bar" id="ring-bar" cx="50" cy="50" r="49"/>
+      </svg>
+      <div class="ring-center">
+        <div class="time" id="time" role="timer" aria-label="Оставшееся время">
+          <span class="digit">2</span><span class="digit">5</span><span class="colon" aria-hidden="true">:</span><span class="digit">0</span><span class="digit">0</span>
+        </div>
+        <div class="dots" id="dots" role="img"></div>
+      </div>
+    </div>
+    <input class="task" id="task-input" type="text" maxlength="64"
+           autocomplete="off" enterkeyhint="done"
+           placeholder="Над чем работаем?" aria-label="Текущая задача">
+  </main>
+
+  <div class="controls">
+    <button class="icon-btn press" id="btn-reset" aria-label="Сбросить" title="Сбросить (R)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/>
+      </svg>
+    </button>
+    <button class="btn-main press" id="btn-main">Начать</button>
+    <button class="icon-btn press" id="btn-skip" aria-label="Следующий интервал" title="Следующий интервал">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 5.5 15.5 12 6 18.5z"/><path d="M19 5.5v13"/>
+      </svg>
+    </button>
+  </div>
+
+  <footer class="footer">by renboru publishing</footer>
+</div>
+
+<div class="sr-only" aria-live="polite" id="announcer"></div>
+
+<!-- Настройки -->
+<div class="overlay" id="overlay"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1" inert>
+  <div class="sheet-head" id="sheet-head">
+    <h2 class="sheet-title" id="sheet-title">Настройки</h2>
+    <button class="icon-btn press" id="btn-close" aria-label="Закрыть настройки" title="Закрыть (Esc)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M17 7 7 17M7 7l10 10"/></svg>
+    </button>
+  </div>
+  <div class="sheet-body">
+    <div class="row">
+      <span class="row-name">Фокус</span>
+      <div class="stepper" data-setting="focus">
+        <button class="step press" data-dir="-1" aria-label="Уменьшить фокус"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <span class="step-val" id="val-focus" aria-live="polite">25</span>
+        <button class="step press" data-dir="1" aria-label="Увеличить фокус"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="row-name">Перерыв</span>
+      <div class="stepper" data-setting="short">
+        <button class="step press" data-dir="-1" aria-label="Уменьшить перерыв"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <span class="step-val" id="val-short" aria-live="polite">5</span>
+        <button class="step press" data-dir="1" aria-label="Увеличить перерыв"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="row-name">Длинный перерыв<span class="row-hint">после 4 помодоро</span></span>
+      <div class="stepper" data-setting="long">
+        <button class="step press" data-dir="-1" aria-label="Уменьшить длинный перерыв"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <span class="step-val" id="val-long" aria-live="polite">15</span>
+        <button class="step press" data-dir="1" aria-label="Увеличить длинный перерыв"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+    </div>
+    <div class="row">
+      <label class="row-name" for="sound-toggle">Звук в конце</label>
+      <span class="switch">
+        <input type="checkbox" id="sound-toggle" checked>
+        <span class="switch-track" aria-hidden="true"></span>
+      </span>
+    </div>
+  </div>
+</section>
+
+<noscript>
+  <div style="padding:48px 24px;text-align:center;font-family:Georgia,serif;font-style:italic;color:#686963">
+    Для работы Koma нужен JavaScript.
+  </div>
+</noscript>
+
+<script>
+'use strict';
+/* ================================================================
+   Koma · renboru publishing — Vanilla JS, один файл, ноль зависимостей
+   ================================================================ */
+
+/* ---------- 1. Telegram WebApp SDK (инициализируется после загрузки defer-скрипта) ---------- */
+let tg = null;
+function tgCall(fn){ if(!tg) return; try{ fn(); }catch(e){} }
+const tgAtLeast = (v) => !!(tg && typeof tg.isVersionAtLeast === 'function' && tg.isVersionAtLeast(v));
+
+const haptic = {
+  tap(){     tgCall(() => tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light')); },
+  select(){  tgCall(() => tg.HapticFeedback && tg.HapticFeedback.selectionChanged()); },
+  success(){ tgCall(() => tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('success')); },
+  warn(){    tgCall(() => tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('warning')); }
+};
+
+function initTelegram(){
+  tg = (window.Telegram && window.Telegram.WebApp) || null;
+  if(!tg) return;
+  tgCall(() => tg.ready());
+  tgCall(() => tg.expand());
+  tgCall(() => tg.setHeaderColor('#FAFAFA'));
+  tgCall(() => tg.setBackgroundColor('#FAFAFA'));
+  const syncVp = () => {
+    if(tg.viewportStableHeight) document.documentElement.style.setProperty('--app-height', tg.viewportStableHeight + 'px');
+  };
+  syncVp();
+  tgCall(() => tg.onEvent('viewportChanged', syncVp));
+  /* системная кнопка «Назад» закрывает настройки */
+  if(tgAtLeast('6.1')) tgCall(() => tg.BackButton.onClick(closeSheet));
+}
+function tgSheetState(open){
+  if(tgAtLeast('7.7')) tgCall(() => open ? tg.disableVerticalSwipes() : tg.enableVerticalSwipes());
+  if(tgAtLeast('6.1')) tgCall(() => open ? tg.BackButton.show() : tg.BackButton.hide());
+}
+
+/* ---------- 2. Константы, состояние, хранение ---------- */
+const ORDER = ['focus','short','long'];
+const MODES = {
+  focus:{ name:'Фокус',            accent:'#DB5461' },
+  short:{ name:'Короткий перерыв', accent:'#8AA29E' },
+  long: { name:'Длинный перерыв',  accent:'#8AA29E' }
+};
+const LONG_EVERY = 4;
+const STEP_CFG = {
+  focus:{ min:5, max:90, step:5 },
+  short:{ min:1, max:30, step:1 },
+  long: { min:5, max:60, step:5 }
+};
+const LS = { settings:'koma.settings.v1', task:'koma.task.v1', stats:'koma.stats.v1' };
+
+function loadLS(key, fallback){
+  try{ const raw = localStorage.getItem(key); return Object.assign({}, fallback, raw ? JSON.parse(raw) : null); }
+  catch(e){ return Object.assign({}, fallback); }
+}
+function saveLS(key, obj){ try{ localStorage.setItem(key, JSON.stringify(obj)); }catch(e){} }
+function localDate(){
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+const settings = loadLS(LS.settings, { focus:25, short:5, long:15, sound:true });
+let stats = loadLS(LS.stats, { date:localDate(), today:0, cycle:0 });
+if(stats.date !== localDate()) stats = { date:localDate(), today:0, cycle:0 };
+
+let mode = 'focus';
+let running = false;
+let totalMs = 0, remainingMs = 0, endAt = 0;
+let rafId = 0, endTimer = 0;
+let sheetOpen = false, lastFocus = null;
+
+/* ---------- 3. DOM ---------- */
+const $ = (id) => document.getElementById(id);
+const app = $('app');
+const tabs = Array.from(document.querySelectorAll('.tab'));
+const tabInd = $('tab-ind');
+const ringBar = $('ring-bar');
+const ringWrap = $('ring-wrap');
+const timeEl = $('time');
+const digitEls = Array.from(timeEl.querySelectorAll('.digit'));
+const taskInput = $('task-input');
+const btnMain = $('btn-main');
+const btnReset = $('btn-reset');
+const dotsEl = $('dots');
+const overlay = $('overlay');
+const sheet = $('sheet');
+const sheetHead = $('sheet-head');
+const soundToggle = $('sound-toggle');
+const announcer = $('announcer');
+const CIRC = 2 * Math.PI * 49;
+
+/* ---------- 4. Рендер (DOM трогается только при реальных изменениях) ---------- */
+let lastSec = -1, lastOffset = -1;
+const pad = (n) => String(n).padStart(2,'0');
+
+function renderTime(force){
+  const ms = Math.max(0, remainingMs);
+  const sec = Math.ceil(ms / 1000);
+  if(force || sec !== lastSec){
+    lastSec = sec;
+    const mmss = pad(Math.floor(sec / 60)) + pad(sec % 60);
+    for(let i = 0; i < 4; i++) if(digitEls[i].textContent !== mmss[i]) digitEls[i].textContent = mmss[i];
+    const active = running || (ms > 0 && ms < totalMs);
+    const t = taskInput.value.trim();
+    document.title = active ? mmss.slice(0,2) + ':' + mmss.slice(2) + (t ? ' · ' + t.slice(0,24) : '') + ' — Koma' : 'Koma — помодоро-таймер';
+  }
+  const off = totalMs ? CIRC * (1 - ms / totalMs) : 0;
+  if(force || Math.abs(off - lastOffset) > 0.04){
+    lastOffset = off;
+    ringBar.style.strokeDashoffset = off.toFixed(2);
+  }
+}
+function renderControls(){
+  const paused = !running && remainingMs > 0 && remainingMs < totalMs;
+  btnMain.textContent = running ? 'Пауза' : paused ? 'Продолжить' : 'Начать';
+  btnReset.disabled = !running && !paused;
+  document.body.dataset.paused = String(paused);
+}
+function renderDots(popIndex){
+  const n = Math.min(stats.cycle, LONG_EVERY);
+  let html = '';
+  for(let i = 0; i < LONG_EVERY; i++) html += '<span class="dot' + (i < n ? ' done' : '') + (i === popIndex ? ' pop' : '') + '"></span>';
+  dotsEl.innerHTML = html;
+  dotsEl.setAttribute('aria-label', 'Помодоро в цикле: ' + n + ' из ' + LONG_EVERY + ', сегодня всего ' + stats.today);
+}
+function renderSettings(){
+  ORDER.forEach(k => {
+    $('val-' + k).innerHTML = settings[k] + '<small>мин</small>';
+    const st = document.querySelector('.stepper[data-setting="' + k + '"]');
+    st.querySelector('[data-dir="-1"]').disabled = settings[k] <= STEP_CFG[k].min;
+    st.querySelector('[data-dir="1"]').disabled  = settings[k] >= STEP_CFG[k].max;
+  });
+  soundToggle.checked = !!settings.sound;
+}
+function announce(msg){ announcer.textContent = msg; }
+
+/* ---------- 5. Движок таймера ---------- */
+const durationOf = (m) => settings[m] * 60000;
+
+function stopTicking(){
+  running = false;
+  cancelAnimationFrame(rafId);
+  clearTimeout(endTimer);
+}
+function start(){
+  if(remainingMs <= 0) remainingMs = totalMs;
+  endAt = Date.now() + remainingMs;
+  running = true;
+  ensureAudio();
+  /* страховка для фоновой вкладки, где rAF замирает */
+  clearTimeout(endTimer);
+  endTimer = setTimeout(() => { if(running && Date.now() >= endAt - 5) complete(); }, remainingMs + 20);
+  renderControls();
+  cancelAnimationFrame(rafId);
+  loop();
+}
+function pause(){
+  remainingMs = Math.max(0, endAt - Date.now());
+  stopTicking();
+  renderControls(); renderTime(true);
+}
+function toggleStart(){ running ? pause() : start(); }
+function resetTimer(){
+  stopTicking();
+  remainingMs = totalMs = durationOf(mode);
+  renderControls(); renderTime(true);
+}
+function loop(){
+  if(!running) return;
+  remainingMs = Math.max(0, endAt - Date.now());
+  renderTime();
+  if(remainingMs <= 0){ complete(); return; }
+  rafId = requestAnimationFrame(loop);
+}
+function nextAfterFocus(){ return stats.cycle > 0 && stats.cycle % LONG_EVERY === 0 ? 'long' : 'short'; }
+
+function complete(){
+  stopTicking();
+  remainingMs = 0;
+  renderTime(true);
+  haptic.success();
+  if(settings.sound) chime();
+  ringWrap.classList.remove('done'); void ringWrap.offsetWidth; ringWrap.classList.add('done');
+  if(mode === 'focus'){
+    stats.today++; stats.cycle++;
+    saveLS(LS.stats, stats);
+    renderDots(Math.min(stats.cycle, LONG_EVERY) - 1);
+    switchMode(nextAfterFocus());
+    announce('Помодоро завершено — время передохнуть.');
+  }else{
+    if(mode === 'long'){ stats.cycle = 0; saveLS(LS.stats, stats); renderDots(); }
+    switchMode('focus');
+    announce('Перерыв завершён — возвращаемся к фокусу.');
+  }
+}
+function skip(){
+  if(mode === 'focus') switchMode('short', true);
+  else{
+    if(mode === 'long'){ stats.cycle = 0; saveLS(LS.stats, stats); renderDots(); }
+    switchMode('focus', true);
+  }
+}
+function switchMode(m, user){
+  stopTicking();
+  mode = m;
+  remainingMs = totalMs = durationOf(m);
+  const idx = ORDER.indexOf(m);
+  tabInd.style.transform = 'translateX(' + (idx * 100) + '%)';
+  tabs.forEach((b, i) => b.setAttribute('aria-selected', String(i === idx)));
+  document.documentElement.style.setProperty('--accent', MODES[m].accent);
+  renderControls(); renderTime(true);
+  if(user){ haptic.select(); announce(MODES[m].name); }
+}
+
+/* ---------- 6. Звук: мягкий колокольчик (Web Audio) ---------- */
+let audioCtx = null;
+function ensureAudio(){
+  try{
+    if(!audioCtx){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      audioCtx = new AC();
+    }
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+  }catch(e){}
+}
+function chime(vol = 1){
+  if(!audioCtx) return;
+  try{
+    const t0 = audioCtx.currentTime;
+    const master = audioCtx.createGain();
+    master.gain.value = 0.5 * vol;
+    master.connect(audioCtx.destination);
+    [{f:659.25, t:0, d:1.5}, {f:987.77, t:0.14, d:1.9}].forEach(n => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = n.f;
+      g.gain.setValueAtTime(0.0001, t0 + n.t);
+      g.gain.exponentialRampToValueAtTime(0.32, t0 + n.t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.t + n.d);
+      o.connect(g); g.connect(master);
+      o.start(t0 + n.t); o.stop(t0 + n.t + n.d + 0.05);
+    });
+  }catch(e){}
+}
+
+/* ---------- 7. Настройки ---------- */
+function openSheet(){
+  if(sheetOpen) return;
+  sheetOpen = true;
+  lastFocus = document.activeElement;
+  sheet.inert = false;
+  app.inert = true;
+  overlay.classList.add('open');
+  sheet.classList.add('open');
+  document.body.classList.add('locked');
+  sheet.focus({ preventScroll:true });
+  tgSheetState(true);
+}
+function closeSheet(){
+  if(!sheetOpen) return;
+  sheetOpen = false;
+  overlay.classList.remove('open');
+  sheet.classList.remove('open');
+  sheet.style.transform = '';
+  sheet.inert = true;
+  app.inert = false;
+  document.body.classList.remove('locked');
+  tgSheetState(false);
+  if(lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus({ preventScroll:true });
+}
+
+/* Свайп вниз по шапке шторки. Захват указателя включается только после
+   реального движения и никогда — над кнопками, иначе «крестик» не получает click. */
+function bindSheetDrag(){
+  const desktop = window.matchMedia('(min-width:640px) and (min-height:540px)');
+  let drag = null;
+  sheetHead.addEventListener('pointerdown', (e) => {
+    if(!sheetOpen || desktop.matches || e.button > 0 || e.target.closest('button')) return;
+    drag = { id:e.pointerId, y:e.clientY, dy:0, t:performance.now(), active:false };
+  });
+  sheetHead.addEventListener('pointermove', (e) => {
+    if(!drag || e.pointerId !== drag.id) return;
+    const dy = e.clientY - drag.y;
+    if(!drag.active){
+      if(dy < 6) return;
+      drag.active = true;
+      sheet.classList.add('dragging');
+      try{ sheetHead.setPointerCapture(drag.id); }catch(err){}
+    }
+    drag.dy = Math.max(0, dy);
+    sheet.style.transform = 'translate(-50%,' + drag.dy + 'px)';
+  });
+  const end = () => {
+    if(!drag) return;
+    const d = drag; drag = null;
+    if(!d.active) return;
+    sheet.classList.remove('dragging');
+    sheet.style.transform = '';
+    const velocity = d.dy / Math.max(1, performance.now() - d.t);
+    if(d.dy > 80 || velocity > 0.5){ haptic.tap(); closeSheet(); }
+  };
+  sheetHead.addEventListener('pointerup', end);
+  sheetHead.addEventListener('pointercancel', end);
+}
+
+/* ---------- 8. События ---------- */
+function bindEvents(){
+  tabs.forEach(b => b.addEventListener('click', () => { if(b.dataset.mode !== mode) switchMode(b.dataset.mode, true); }));
+
+  btnMain.addEventListener('click', () => { haptic.tap(); toggleStart(); });
+  btnReset.addEventListener('click', () => { haptic.tap(); resetTimer(); });
+  $('btn-skip').addEventListener('click', skip);
+
+  $('btn-settings').addEventListener('click', () => { haptic.tap(); openSheet(); });
+  $('btn-close').addEventListener('click', () => { haptic.tap(); closeSheet(); });
+  overlay.addEventListener('click', closeSheet);
+  bindSheetDrag();
+
+  document.querySelectorAll('.stepper').forEach(st => {
+    st.addEventListener('click', (e) => {
+      const b = e.target.closest('.step');
+      if(!b) return;
+      const key = st.dataset.setting, cfg = STEP_CFG[key];
+      const next = Math.min(cfg.max, Math.max(cfg.min, settings[key] + cfg.step * Number(b.dataset.dir)));
+      if(next === settings[key]){ haptic.warn(); return; }
+      settings[key] = next;
+      saveLS(LS.settings, settings);
+      haptic.tap();
+      renderSettings();
+      /* текущий режим на холостом ходу — применяем сразу */
+      if(mode === key && !running && remainingMs === totalMs){
+        remainingMs = totalMs = durationOf(mode);
+        renderControls(); renderTime(true);
+      }
+    });
+  });
+
+  soundToggle.addEventListener('change', () => {
+    settings.sound = soundToggle.checked;
+    saveLS(LS.settings, settings);
+    haptic.select();
+    if(settings.sound){ ensureAudio(); chime(0.5); }
+  });
+
+  let taskDebounce = 0;
+  taskInput.addEventListener('input', () => {
+    clearTimeout(taskDebounce);
+    taskDebounce = setTimeout(() => {
+      try{ localStorage.setItem(LS.task, taskInput.value); }catch(e){}
+      renderTime(true);
+    }, 250);
+  });
+  taskInput.addEventListener('keydown', (e) => { if(e.key === 'Enter') taskInput.blur(); });
+
+  /* клавиатура: Space — старт/пауза, R — сброс, Esc — закрыть настройки */
+  window.addEventListener('keydown', (e) => {
+    if(e.key === 'Escape' && sheetOpen){ e.preventDefault(); closeSheet(); return; }
+    const t = e.target;
+    if(sheetOpen || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    if(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'BUTTON')) return;
+    if(e.code === 'Space'){ e.preventDefault(); haptic.tap(); toggleStart(); }
+    else if(e.code === 'KeyR'){ haptic.tap(); resetTimer(); }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if(document.hidden || !running) return;
+    remainingMs = Math.max(0, endAt - Date.now());
+    if(remainingMs <= 0) complete();
+    else { cancelAnimationFrame(rafId); loop(); }
+  });
+}
+
+/* ---------- 9. PWA-брендинг (inline) ---------- */
+function installBranding(){
+  try{
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+      + '<rect width="64" height="64" rx="18" fill="#DB5461"/>'
+      + '<text x="32" y="45" font-family="Georgia, serif" font-style="italic" font-weight="600" font-size="36" fill="#FFFFFF" text-anchor="middle">k</text></svg>';
+    const icon = 'data:image/svg+xml,' + encodeURIComponent(svg);
+    $('app-favicon').href = icon;
+    const manifest = {
+      name:'Koma — помодоро-таймер', short_name:'Koma',
+      description:'Минималистичный помодоро-таймер от renboru publishing',
+      start_url:location.href, scope:location.href, display:'standalone',
+      background_color:'#FAFAFA', theme_color:'#FAFAFA',
+      icons:[{ src:icon, sizes:'any', type:'image/svg+xml', purpose:'any' }]
+    };
+    $('app-manifest').href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifest));
+  }catch(e){}
+}
+
+/* ---------- 10. Старт ---------- */
+function init(){
+  initTelegram();
+  installBranding();
+  try{ taskInput.value = localStorage.getItem(LS.task) || ''; }catch(e){}
+  ringBar.style.strokeDasharray = CIRC.toFixed(2);
+  renderSettings();
+  renderDots();
+  bindEvents();
+  switchMode('focus');
+}
+/* ждём DOMContentLoaded: к этому моменту defer-скрипт Telegram уже выполнен */
+if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+</script>
+</body>
+</html>
