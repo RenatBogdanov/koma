@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Koma — Pomodoro Timer</title>
+<style>
+  :root {
+    --paper: #fafaf8; --ink: #383936; --muted: #777972; --coral: #db5461;
+    --coral-light: #f8e8e8; --blue: #e3f2fd; --line: #e8e8e2; --green: #8aa29e;
+  }
+  * { box-sizing: border-box; }
+  html, body { width: 1200px; height: 630px; margin: 0; overflow: hidden; }
+  body { background: var(--paper); color: var(--ink); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+  .banner {
+    position: relative; width: 1200px; height: 630px; overflow: hidden; isolation: isolate;
+    background: radial-gradient(circle at 2% 2%, rgba(227,242,253,.8) 0 145px, transparent 146px),
+      radial-gradient(circle at 100% 100%, rgba(248,232,232,.58) 0 135px, rgba(248,232,232,.25) 230px, transparent 340px), var(--paper);
+  }
+  .grain { position:absolute; inset:0; pointer-events:none; opacity:.2; background-image:radial-gradient(rgba(68,70,64,.18) .55px,transparent .7px); background-size:7px 7px; mask-image:linear-gradient(90deg,#000 0%,transparent 76%); }
+  .left { position:absolute; z-index:2; left:76px; top:63px; width:625px; }
+  .eyebrow { display:inline-flex; align-items:center; gap:9px; color:#777a73; font-size:12px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; }
+  .eyebrow::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--coral); box-shadow:0 0 0 5px rgba(219,84,97,.10); }
+  .wordmark { margin:27px 0 10px -5px; color:#343531; font:italic 500 104px/.94 Georgia,"Times New Roman",serif; letter-spacing:-7px; }
+  .wordmark span { color:var(--coral); }
+  h1 { max-width:580px; margin:26px 0 0; font-size:38px; line-height:1.15; font-weight:560; letter-spacing:-1.45px; }
+  .sub { margin:16px 0 0; color:var(--muted); font-size:19px; line-height:1.5; letter-spacing:-.22px; }
+  .features { display:flex; align-items:center; gap:0; width:590px; margin-top:37px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); padding:18px 0; }
+  .feature { display:flex; align-items:center; gap:11px; min-width:0; padding:0 19px; color:#575952; font-size:14px; font-weight:620; white-space:nowrap; }
+  .feature:first-child { padding-left:1px; }
+  .feature + .feature { border-left:1px solid var(--line); }
+  /* Lucide-style outline icons are embedded inline to keep the banner self-contained. */
+  .icon { width:22px; height:22px; flex:none; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  .feature:nth-child(1) .icon { color:var(--coral); }
+  .feature:nth-child(2) .icon { color:var(--green); }
+  .feature:nth-child(3) .icon { color:#8a9eae; }
+  .actions { display:flex; align-items:center; gap:12px; margin-top:30px; }
+  .action { height:48px; display:inline-flex; align-items:center; gap:10px; padding:0 17px; border-radius:999px; text-decoration:none; font-size:14px; font-weight:650; letter-spacing:-.15px; }
+  .action.primary { color:#fff; background:var(--coral); box-shadow:0 7px 18px rgba(219,84,97,.18); }
+  .action.secondary { color:#565851; border:1px solid #e4e3dd; background:rgba(255,255,255,.7); }
+  .action .icon { width:17px; height:17px; }
+  .footnote { margin:20px 0 0; color:#a0a198; font-size:11px; font-weight:600; letter-spacing:.11em; text-transform:uppercase; }
+  .right { position:absolute; z-index:1; right:71px; top:47px; width:405px; height:536px; }
+  .orb { position:absolute; border-radius:50%; pointer-events:none; }
+  .orb.one { width:470px; height:470px; right:-66px; top:16px; background:#f7e9e7; }
+  .orb.two { width:300px; height:300px; right:5px; top:95px; border:1px solid rgba(219,84,97,.13); }
+  .orb.three { width:11px; height:11px; left:1px; top:118px; background:var(--coral); box-shadow:0 0 0 9px rgba(219,84,97,.10); }
+  .shot-card { position:absolute; left:24px; top:0; width:355px; padding:9px; background:rgba(255,255,255,.94); border:1px solid rgba(70,72,65,.10); border-radius:27px; box-shadow:0 24px 58px rgba(63,57,51,.16),0 5px 14px rgba(63,57,51,.07); transform:rotate(2.2deg); }
+  .shot-card img { display:block; width:100%; height:auto; border-radius:19px; }
+  .caption { position:absolute; right:-5px; bottom:11px; display:flex; align-items:center; gap:8px; padding:10px 14px; border:1px solid rgba(70,72,65,.08); border-radius:999px; background:rgba(250,250,248,.94); color:#6f716a; font-size:11px; font-weight:700; letter-spacing:.10em; text-transform:uppercase; box-shadow:0 8px 20px rgba(63,57,51,.08); }
+  .caption i { width:6px; height:6px; border-radius:50%; background:var(--green); }
+</style>
+</head>
+<body>
+<main class="banner" aria-label="Koma Pomodoro timer project banner">
+  <div class="grain"></div>
+  <section class="left">
+    <div class="eyebrow">A small tool for focused days</div>
+    <div class="wordmark">Koma<span>.</span></div>
+    <h1>Make space for<br>deep, focused work.</h1>
+    <p class="sub">A minimal Pomodoro timer, right inside Telegram.<br>Also works beautifully on the web.</p>
+    <div class="features" aria-label="App features">
+      <div class="feature">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.5"/><path d="M12 9v4l2.5 1.5M12 2v2M19 5l1.5-1.5"/></svg>
+        <span>Focus sessions</span>
+      </div>
+      <div class="feature">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8Z"/><path d="M18 10h1a3 3 0 1 1 0 6h-1M8 3v2M12 2v3M16 3v2"/></svg>
+        <span>Mindful breaks</span>
+      </div>
+      <div class="feature">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="#fafaf8"/><circle cx="15" cy="12" r="2" fill="#fafaf8"/><circle cx="11" cy="18" r="2" fill="#fafaf8"/></svg>
+        <span>Simple settings</span>
+      </div>
+    </div>
+    <div class="actions">
+      <a class="action primary" href="https://t.me/koma_renboru_bot">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+        Open in Telegram
+      </a>
+      <a class="action secondary" href="https://renatbogdanov.github.io/koma/">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1 4-10Z"/></svg>
+        Web version
+      </a>
+    </div>
+    <p class="footnote">Vanilla JavaScript&nbsp;&nbsp; · &nbsp;&nbsp;Telegram Mini App&nbsp;&nbsp; · &nbsp;&nbsp;HTML &amp; CSS</p>
+  </section>
+  <section class="right" aria-label="App screenshot">
+    <div class="orb one"></div><div class="orb two"></div><div class="orb three"></div>
+    <div class="shot-card"><img src="screenshot.webp" alt="Koma timer interface showing a 25 minute focus session"></div>
+    <div class="caption"><i></i>Focus · Break · Repeat</div>
+  </section>
+</main>
+</body>
+</html>
