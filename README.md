@@ -1,7 +1,7 @@
 # Koma
 
 <p align="center">
-  <img src="assets/koma-banner.webp" alt="Koma — minimal Pomodoro timer for Telegram Mini Apps" width="100%">
+  <img src="assets/koma-banner.svg" alt="Koma — minimal Pomodoro timer for Telegram Mini Apps" width="100%">
 </p>
 
 <p align="center">
@@ -99,10 +99,10 @@ The timer uses browser page execution to update its interface and play the compl
 ```text
 koma/
 ├── assets/
-│   ├── koma-banner.webp  # Project banner
+│   ├── koma-banner.svg    # Editable vector project banner
 │   └── screenshot.webp   # Original app screenshot
-├── index.html            # Application markup, styles, and JavaScript
-└── README.md             # Project documentation
+├── index.html             # Application markup, styles, and JavaScript
+└── README.md              # Project documentation
 ```
 
 The current implementation is intentionally self-contained: the application lives in a single HTML file.
