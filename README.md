@@ -16,6 +16,12 @@
   <a href="https://renatbogdanov.github.io/koma/">Open web version</a>
 </p>
 
+## App preview
+
+<p align="center">
+  <img src="assets/screenshot.webp" alt="Koma Pomodoro timer running inside Telegram" width="320">
+</p>
+
 ---
 
 Koma helps you organize focused work sessions and breaks with a quiet, distraction-free interface. The app is built with HTML, CSS, and vanilla JavaScript — no framework, build step, or package manager required.
@@ -93,7 +99,8 @@ The timer uses browser page execution to update its interface and play the compl
 ```text
 koma/
 ├── assets/
-│   └── koma-banner.webp  # Project banner
+│   ├── koma-banner.webp  # Project banner
+│   └── screenshot.webp   # Original app screenshot
 ├── index.html            # Application markup, styles, and JavaScript
 └── README.md             # Project documentation
 ```
