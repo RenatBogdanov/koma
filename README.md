@@ -1,7 +1,11 @@
 # Koma
 
 <p align="center">
-  <img src="assets/koma-banner.svg" alt="Koma — minimal Pomodoro timer for Telegram Mini Apps" width="100%">
+  <img src="assets/banner.webp" alt="Koma — minimal Pomodoro timer for Telegram Mini Apps" width="100%">
+</p>
+
+<p align="center">
+  <sub>Banner source: <a href="assets/banner.html">editable HTML</a> · rendered screenshot</sub>
 </p>
 
 <p align="center">
