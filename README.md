@@ -1,6 +1,22 @@
 # Koma
 
-A minimal Pomodoro timer for **Telegram Mini Apps** and regular web browsers.
+<p align="center">
+  <img src="assets/koma-banner.webp" alt="Koma — minimal Pomodoro timer for Telegram Mini Apps" width="100%">
+</p>
+
+<p align="center">
+  <strong>A calm, minimal Pomodoro timer for Telegram and the web.</strong>
+  <br>
+  Structure your focus sessions and breaks with a distraction-free interface.
+</p>
+
+<p align="center">
+  <a href="https://t.me/koma_renboru_bot">Open in Telegram</a>
+  ·
+  <a href="https://renatbogdanov.github.io/koma/">Open web version</a>
+</p>
+
+---
 
 Koma helps you organize focused work sessions and breaks with a quiet, distraction-free interface. The app is built with HTML, CSS, and vanilla JavaScript — no framework, build step, or package manager required.
 
@@ -24,6 +40,13 @@ Koma helps you organize focused work sessions and breaks with a quiet, distracti
   - `R` — reset the current timer
   - `Esc` — close settings
 
+## Try Koma
+
+- **Telegram:** [@koma_renboru_bot](https://t.me/koma_renboru_bot)
+- **Web:** [renatbogdanov.github.io/koma](https://renatbogdanov.github.io/koma/)
+
+The same front-end application is available from Telegram and as a regular web page.
+
 ## Getting started
 
 Koma is a static front-end application. There are no dependencies to install and no build command.
@@ -45,17 +68,11 @@ Koma is a static front-end application. There are no dependencies to install and
 
 You can open `index.html` directly in a browser too, but using a local HTTP server is recommended.
 
-## Run inside Telegram
+## Telegram integration
 
-This repository contains the Mini App front end only. It does **not** include a Telegram bot, backend, authentication, or cloud synchronization.
+This repository contains the Mini App front end only. It does **not** include the Telegram bot implementation, a backend, authentication, or cloud synchronization.
 
-To launch Koma from Telegram:
-
-1. Deploy the application to a public HTTPS URL.
-2. Configure a Telegram bot's Web App button to open that URL.
-3. Launch the Mini App from Telegram.
-
-The Telegram Web Apps SDK is loaded by the page. Telegram-specific features are activated when Koma is opened inside Telegram; the timer itself also works in a regular browser.
+The page loads the Telegram Web Apps SDK and enables supported Telegram-specific features when opened inside Telegram. The timer itself also works in a regular browser.
 
 ## Technology
 
@@ -75,8 +92,10 @@ The timer uses browser page execution to update its interface and play the compl
 
 ```text
 koma/
-├── index.html   # Application markup, styles, and JavaScript
-└── README.md    # Project documentation
+├── assets/
+│   └── koma-banner.webp  # Project banner
+├── index.html            # Application markup, styles, and JavaScript
+└── README.md             # Project documentation
 ```
 
 The current implementation is intentionally self-contained: the application lives in a single HTML file.
